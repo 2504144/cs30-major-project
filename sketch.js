@@ -4,12 +4,12 @@
 //
 // Extra for Experts:
 // - I learnt about 3D arrays
-// - Used orbitControl function
+// - made my own camera that orbits around the cube
 // - lots of HTML and CSS was applied
 //
 // Controls:
 // - the cube never moves, only the camera does
-// - drag the mouse to move the camera around the cube, scroll to zoom
+// - drag the mouse to rotate the camera around the cube (no zooming)
 // - each face has a key (r, l, u, d, f, b), capital letter turns it the other way
 // - keys can be changed in the sidebar under Controls
 // - Solve turns every move back one at a time, Reset undoes them all at once
@@ -70,6 +70,17 @@ moves.set("f", { turn: turnLayerZ, layer: 2, undo: "f'", axis: "z", spin: 1 });
 moves.set("f'", { turn: turnLayerZCounterClockwise, layer: 2, undo: "f", axis: "z", spin: -1 });
 moves.set("b", { turn: turnLayerZCounterClockwise, layer: 0, undo: "b'", axis: "z", spin: -1 });
 moves.set("b'", { turn: turnLayerZ, layer: 0, undo: "b", axis: "z", spin: 1 });
+
+//camera - where it sits around the cube
+//yaw = how far around the cube, pitch = how high above it
+let camYaw = 0;
+let camPitch = 0.5;
+
+//how fast dragging the mouse turns the camera
+let dragSpeed = 0.01;
+
+//width of the sidebar, so dragging on it doesnt move the camera
+let sidebarWidth = 225;
 
 //every move you make gets saved here so Solve and Reset can undo them
 let listOfMoves = [];
@@ -239,32 +250,49 @@ function draw() {
 
   //loading screen - camera circles around the cube by itself
   if (state === "loading"){
-    orbitCamera();
+    camYaw += 0.01;
+
+    //slowly tilts up and down while it goes around
+    camPitch = 0.5 + 0.25 * sin(frameCount * 0.007);
   }
 
+  placeCamera();
   turnAnimation();
   addCubes();
 }
 
-//moves the camera in a circle around the cube (the cube stays still)
-function orbitCamera(){
+//puts the camera on a ball around the cube, always looking at the middle
+//the cube never moves, only the camera does
+function placeCamera(){
 
-  //how far the camera is from the cube - a bit further back than p5's normal camera
+  //how far the camera is from the cube - always the same, so no zooming
   let distance = 1.3 * (height / 2) / tan(PI / 6);
 
-  //goes around the cube
-  let spin = frameCount * 0.01;
-
-  //looks down from above, and slowly tilts up and down
-  let tilt = 0.5 + 0.25 * sin(frameCount * 0.007);
-
   //turning the angles into a camera position
-  let camX = distance * cos(tilt) * sin(spin);
-  let camY = -distance * sin(tilt);
-  let camZ = distance * cos(tilt) * cos(spin);
+  let camX = distance * cos(camPitch) * sin(camYaw);
+  let camY = -distance * sin(camPitch);
+  let camZ = distance * cos(camPitch) * cos(camYaw);
 
   //camera position, what it looks at (the middle of the cube), which way is up
   camera(camX, camY, camZ, 0, 0, 0, 0, 1, 0);
+}
+
+//drag the mouse to rotate the camera around the cube
+function mouseDragged(){
+
+  //only while playing, only the left mouse button, and not when dragging on the sidebar
+  if (state !== "game" || mouseButton !== LEFT || mouseX < sidebarWidth){
+    return;
+  }
+
+  //left and right goes around the cube
+  camYaw -= movedX * dragSpeed;
+
+  //up and down goes over and under it
+  camPitch += movedY * dragSpeed;
+
+  //stop just before straight up or down so the camera doesnt flip over
+  camPitch = constrain(camPitch, -1.45, 1.45);
 }
 
 //window resizing
@@ -272,12 +300,8 @@ function windowResized(){
   resizeCanvas(windowWidth, windowHeight);
 }
 
-//draws every cube and lets you spin the camera
+//draws every cube
 function addCubes(){
-
-  //able to move while mouse dragged
-  orbitControl(2, 2, 2);
-
   for (let box of boxes){
 
     //cubes in the turning layer get spun by the current angle

@@ -8,7 +8,7 @@ My CS30 major project: a 3D Rubik's Cube you can scramble and solve in your brow
 
 - A full 3 x 3 x 3 cube stored as a 3D array of 27 little cubes
 - Smooth turning animation for every move, with a queue so fast key presses line up
-- The cube stays still and the camera moves: drag to orbit around it, scroll to zoom
+- The cube stays still and the camera moves: drag to rotate around it (zoom is locked so the cube always fits)
 - Start screen where the camera circles the cube by itself
 - Change which key does which move from the sidebar
 - Notation guide built into the sidebar
