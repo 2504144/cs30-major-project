@@ -7,55 +7,117 @@ canvas {
   display: block;
 }
 
+/* colours used everywhere */
+:root{
+  --purple: #CCCCFF;        /* sidebar - 204, 204, 255 */
+  --cream: #FFFFCC;         /* background - 255, 255, 204 */
+  --button: #A9A9F5;        /* button face, a bit darker than the sidebar */
+  --button-edge: #7373D9;   /* the "3D" side under each button */
+  --text-edge: #5C5CC2;     /* shadow under the button text */
+}
+
 /* title */
 h1{
-
-  /* color code - 204, 204, 255*/
-  color: #CCCCFF;
+  color: var(--purple);
   position: absolute;
   font-size: 75px;
   font-family: "Kings";
   left: 27%;
 }
 
-/* Play button */
-.play-btn{
-  position: absolute;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
-  font-size: 50px;
-  padding: 25px, 15px;
-  transform: translate(-50%, -50%);
-  top: 50%;
-  left: 50%;
 
-  border: none;
-  outline: none;
-  text-align: center;
+/* ---------- 3D buttons ----------
+   every button is a rounded pill with a thicker darker edge underneath,
+   so it looks like it sticks out. hover lifts it up, clicking presses it down */
+.play-btn,
+.control-btn,
+.notation-btn,
+.dropdown-btn,
+.solve-btn,
+.reset-btn,
+.set-btn{
+  font-family: "Kings";
+  color: #FFFFFF;
+  background: linear-gradient(to bottom, #BABAF8, var(--button));
+  border: 2px solid var(--button-edge);
+  border-radius: 999px;
   cursor: pointer;
 
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
-  width: 225px;
+  /* 3D side (the solid one) + a shadow on the page underneath */
+  box-shadow: 0 6px 0 var(--button-edge), 0 12px 18px 2px rgba(40, 40, 110, 0.5);
+  text-shadow: 0 2px 0 var(--text-edge);
+
+  /* smooth lift and press */
+  transition: transform 0.1s, box-shadow 0.1s, background 0.3s;
+}
+
+/* lift up a little when the mouse is over it */
+.play-btn:hover,
+.control-btn:hover,
+.notation-btn:hover,
+.dropdown-btn:hover,
+.solve-btn:hover,
+.reset-btn:hover,
+.set-btn:hover{
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 var(--button-edge), 0 18px 24px 3px rgba(40, 40, 110, 0.45);
+}
+
+/* pressed all the way down while clicking */
+.play-btn:active,
+.control-btn:active,
+.notation-btn:active,
+.dropdown-btn:active,
+.solve-btn:active,
+.reset-btn:active,
+.set-btn:active{
+  transform: translateY(6px);
+  box-shadow: 0 0 0 var(--button-edge), 0 3px 6px rgba(40, 40, 110, 0.5);
+}
+
+/* keyboard users can see which button they're on */
+.play-btn:focus-visible,
+.control-btn:focus-visible,
+.notation-btn:focus-visible,
+.dropdown-btn:focus-visible,
+.solve-btn:focus-visible,
+.reset-btn:focus-visible,
+.set-btn:focus-visible{
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+
+/* an open dropdown stays cream and half pressed in */
+.active{
+  background: var(--cream);
+  color: var(--text-edge);
+  text-shadow: none;
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 var(--button-edge), 0 7px 12px 1px rgba(40, 40, 110, 0.45);
+}
+
+
+/* Play button - big and in the middle of the screen */
+.play-btn{
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  font-size: 50px;
+  padding: 14px 48px;
+  box-shadow: 0 8px 0 var(--button-edge), 0 18px 30px 4px rgba(40, 40, 110, 0.5);
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .play-btn .arrow{
-  transform: translate(+50%, +50%);
-  float: middle, right;
-  padding-top: 10px;
-  padding-left: 1px;
-  width: 16px;
+  width: 18px;
   rotate: 270deg;
 }
 
-.play-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-}
 
-
-/* Controls / Notation*/
+/* sidebar */
 .sidenav {
   height: 100%;
   width: 225px;
@@ -63,194 +125,142 @@ h1{
   z-index: 1;
   top: 0;
   left: 0;
-  overflow-x: auto;
-  padding-top: 20px;
-  background-color: #CCCCFF;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 24px 0 30px;
+  box-sizing: border-box;
+  background-color: var(--purple);
 }
 
-/* controls */
-.control-btn{
-  display: block;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
-  font-size: xx-large;
-  padding: 25px 15px;
-  width: 100%;
-  border: none;
-  outline: none;
-  text-align: left;
-  cursor: pointer;
-
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
-}
-.control-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-}
-
-/* notations */
-.notation-btn{
-  display: block;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
-  font-size: xx-large;
-  padding: 25px 15px;
-  width: 100%;
-  border: none;
-  outline: none;
-  text-align: left;
-  cursor: pointer;
-
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
-}
-
-.notation-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-}
-
-.dropdown-btn {
-  display: block;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
+/* sidebar buttons - inset from the edges so the rounded ends show */
+.control-btn,
+.notation-btn,
+.solve-btn,
+.reset-btn{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 28px);
+  margin: 0 14px 22px;
+  padding: 12px 22px;
   font-size: x-large;
-  padding: 25px 15px;
-  width: 100%;
-  border: none;
-  outline: none;
   text-align: left;
-  cursor: pointer;
-
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
 }
 
-/* when cursor is over the button */
-.dropdown-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
+/* Clockwise / Counter-Clockwise inside the Controls dropdown */
+.dropdown-btn{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 28px);
+  margin: 4px 14px 18px;
+  padding: 10px 16px;
+  font-size: medium;
+  white-space: nowrap;
+  text-align: left;
 }
 
-/* keeps it this colour*/
-.active {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-}
-
+/* the box that opens under a button */
 .dropdown-container{
   display: none;
-  background-color: #CCCCFF;
-  color: #FFFFCC;
-  padding-left: middle;
-  font-size: x-large;
-  font: bold;
+  color: var(--text-edge);
+  font-size: large;
+  font-weight: bold;
+  margin: -6px 0 16px;
 }
 
+/* little arrow icons */
 .arrow{
-  color: #FFFFCC;
-  float: middle, right;
-  padding-left: 10px;
-  width: 16px;
+  width: 14px;
+  margin-left: 10px;
+  flex: none;
 }
 
-.arrow .active .dropdown-btn{
-  float: middle, right;
-  padding-right: 8px;
-  width: 16px;
+.solve-img,
+.reset-img{
+  width: 24px;
+  margin-left: 10px;
+  flex: none;
+  rotate: 350deg;
 }
 
+
+/* key bind rows inside the dropdown */
+ul.dropdown-container{
+  list-style: none;
+  padding: 0 14px 0 26px;
+}
+
+ul.dropdown-container li{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+ul.dropdown-container code{
+  width: 22px;
+  font-size: large;
+}
+
+/* key box - rounded and pushed into the page (opposite of the buttons) */
 input{
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-  float: middle, inline-end;
+  width: 34px;
+  height: 30px;
+  text-align: center;
   font-size: large;
-  width: 25px;
-  border: none;
+  color: var(--text-edge);
+  background-color: var(--cream);
+  border: 2px solid var(--button-edge);
+  border-radius: 10px;
+  box-shadow: inset 0 3px 0 rgba(115, 115, 217, 0.35);
 }
 
-.set-btn{
-  background-color: #CCCCFF;
-  color: #FFFFCC;
-  padding-left: right;
-  font-size: large;
-  border-color: #FFFFCC;
-}
-
-.img{
-  position: inline;
-  float: middle;
-  max-width: 300px;
+input:focus{
+  outline: 3px solid var(--button-edge);
+  outline-offset: 1px;
 }
 
 ::placeholder{
-  color: lightgray;
-  float: middle;
+  color: #B0B0D8;
 }
 
-.solve-btn{
+/* small "set" buttons */
+.set-btn{
+  font-family: inherit;
+  font-size: medium;
+  font-weight: bold;
+  padding: 4px 14px;
+  box-shadow: 0 4px 0 var(--button-edge), 0 8px 12px 1px rgba(40, 40, 110, 0.45);
+}
+
+.set-btn:hover{
+  box-shadow: 0 5px 0 var(--button-edge), 0 11px 15px 2px rgba(40, 40, 110, 0.45);
+}
+
+.set-btn:active{
+  transform: translateY(4px);
+}
+
+
+/* notation pictures */
+.img{
   display: block;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
-  font-size: xx-large;
-  padding: 25px 15px;
-  width: 100%;
-  border: none;
-  outline: none;
-  text-align: left;
-  cursor: pointer;
-
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
-}
-
-.solve-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
+  max-width: calc(100% - 28px);
+  margin: 0 auto 14px;
+  border-radius: 14px;
 }
 
 
-.solve-img{
-  color: #FFFFCC;
-  float: middle, right;
-  padding-left: 15px;
-  width: 25px;
-  size: 16px;
-  rotate: 350deg;
-}
-
-.reset-btn{
-  display: block;
-  background-color: #CCCCFF;
-  font-family: "Kings";
-  color: #FFFFCC;
-  font-size: xx-large;
-  padding: 25px 15px;
-  width: 100%;
-  border: none;
-  outline: none;
-  text-align: left;
-  cursor: pointer;
-
-  /* keeps it the opposite colour for a bit longer */
-  transition: background-color 0.3s;
-}
-
-.reset-btn:hover {
-  background-color: #FFFFCC;
-  color: #CCCCFF;
-}
-
-.reset-img{
-  color: #FFFFCC;
-  float: middle, right;
-  padding-left: 10px;
-  width: 25px;
-  size: 16px;
-  rotate: 350deg;
+/* no bouncing for people who turn off motion */
+@media (prefers-reduced-motion: reduce){
+  .play-btn,
+  .control-btn,
+  .notation-btn,
+  .dropdown-btn,
+  .solve-btn,
+  .reset-btn,
+  .set-btn{
+    transition: none;
+  }
 }
