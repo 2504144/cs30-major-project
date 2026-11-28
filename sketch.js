@@ -1,19 +1,30 @@
-// Rubiks Cube Similator
+// Rubiks Cube Simulator
 // Khoi Tran
 // April 29th, 2025
 //
 // Extra for Experts:
 // - I learnt about 3D arrays
 // - Used orbitControl function
-//- lots of HTML and CSS was apllied
+// - lots of HTML and CSS was applied
+//
+// Controls:
+// - the cube never moves, only the camera does
+// - drag the mouse to move the camera around the cube, scroll to zoom
+// - each face has a key (r, l, u, d, f, b), capital letter turns it the other way
+// - keys can be changed in the sidebar under Controls
+// - Solve turns every move back one at a time, Reset undoes them all at once
+// - every turn is animated, pressing keys fast lines the turns up in a queue
 
 //sources
 //https://www.youtube.com/watch?v=W24xhB9PO54 - very helpful in general
 //w3 schools if you count that
+//https://jperm.net/3x3/moves - notations
 
-//Screens
+
+//screens - "loading" flies the camera around the cube, "game" lets you play
 let state = "loading";
-//colors
+
+//colours of each side of the cube
 let color = new Map();
 color.set("up", "#fff700");//yellow
 color.set("down", "#ffffff");//white
@@ -26,9 +37,9 @@ color.set("right", "#ff6400");//orange
 let boxes = [];
 let sideLength = 75;
 let dimensions = 3;
-let r = sideLength / 2;
 
-//key binds
+//key binds - notation : key on keyboard
+//r = turn right side clockwise, r' = turn right side counter clockwise
 let keyBinds = new Map();
 keyBinds.set("r", "r");
 keyBinds.set("l", "l");
@@ -43,49 +54,66 @@ keyBinds.set("d'", "D");
 keyBinds.set("f'", "F");
 keyBinds.set("b'", "B");
 
-//Solve
+//every move - which way to turn, which layer, and the move that undoes it
+//axis and spin are used for the turning animation (spin 1 = clockwise function, -1 = counter clockwise)
+//layers: X axis 0 = left, 2 = right | Y axis 0 = top, 2 = bottom | Z axis 0 = back, 2 = front
+let moves = new Map();
+moves.set("r", { turn: turnLayerX, layer: 2, undo: "r'", axis: "x", spin: 1 });
+moves.set("r'", { turn: turnLayerXCounterClockwise, layer: 2, undo: "r", axis: "x", spin: -1 });
+moves.set("l", { turn: turnLayerXCounterClockwise, layer: 0, undo: "l'", axis: "x", spin: -1 });
+moves.set("l'", { turn: turnLayerX, layer: 0, undo: "l", axis: "x", spin: 1 });
+moves.set("u", { turn: turnLayerY, layer: 0, undo: "u'", axis: "y", spin: 1 });
+moves.set("u'", { turn: turnLayerYCounterClockwise, layer: 0, undo: "u", axis: "y", spin: -1 });
+moves.set("d", { turn: turnLayerYCounterClockwise, layer: 2, undo: "d'", axis: "y", spin: -1 });
+moves.set("d'", { turn: turnLayerY, layer: 2, undo: "d", axis: "y", spin: 1 });
+moves.set("f", { turn: turnLayerZ, layer: 2, undo: "f'", axis: "z", spin: 1 });
+moves.set("f'", { turn: turnLayerZCounterClockwise, layer: 2, undo: "f", axis: "z", spin: -1 });
+moves.set("b", { turn: turnLayerZCounterClockwise, layer: 0, undo: "b'", axis: "z", spin: -1 });
+moves.set("b'", { turn: turnLayerZ, layer: 0, undo: "b", axis: "z", spin: 1 });
+
+//every move you make gets saved here so Solve and Reset can undo them
 let listOfMoves = [];
 
-//animation - not done yet
-let animate = false;
-let speed = 0.2;
-let angle = 0;
+//animation
+//moves waiting to be turned, each one is { notation, record }
+//record = true means save it in listOfMoves when its done (Solve moves dont get saved)
+let moveQueue = [];
+
+//the move turning right now (null if nothing is turning)
+let turning = null;
+
+//how fast a layer turns (radians each frame) - HALF_PI is a full quarter turn
+let speed = 0.15;
 
 
+//one of the 27 little cubes
 class Box{
   constructor(x, y, z, sideLength){
     this.sideLength = sideLength;
+
+    //position of the middle of this cube
     this.x = x;
     this.y = y;
     this.z = z;
-    
-    //let the faces have there own numbers
-    // 3 ||| faces
 
+    //6 coloured faces, each one points in its own direction
     this.face = [
-      new Face(createVector(0,0,1), color.get("front")),
-      new Face(createVector(0,0,-1), color.get("back")),
-      new Face(createVector(0,-1,0), color.get("up")),
-      new Face(createVector(0,1,0), color.get("down")), 
-      new Face(createVector(1,0,0), color.get("right")), 
-      new Face(createVector(-1,0,0), color.get("left")),
+      new Face(createVector(0, 0, 1), color.get("front")),
+      new Face(createVector(0, 0, -1), color.get("back")),
+      new Face(createVector(0, -1, 0), color.get("up")),
+      new Face(createVector(0, 1, 0), color.get("down")),
+      new Face(createVector(1, 0, 0), color.get("right")),
+      new Face(createVector(-1, 0, 0), color.get("left")),
     ];
-
-    //OG version
-    // fill(color.get("front"));
-    // //setting coordinate for each tile
-    // vertex(-r, -r, r);
-    // vertex(r, -r, r);
-    // vertex(r, r, r);
-    // vertex(-r, r, r);
   }
 
   display(){
     push();
 
-    //changing origin
+    //move origin to the middle of this cube
     translate(this.x, this.y, this.z);
 
+    //black outline between the stickers
     stroke(1);
     strokeWeight(5);
 
@@ -96,28 +124,31 @@ class Box{
     pop();
   }
 
-  //rotation
+  //spin every face of this cube around an axis
   turnX(angle){
     for (let f of this.face){
       f.turnX(angle);
     }
   }
+
   turnY(angle){
     for (let f of this.face){
       f.turnY(angle);
     }
   }
+
   turnZ(angle){
     for (let f of this.face){
       f.turnZ(angle);
     }
   }
-};
+}
 
+//one coloured sticker on a cube
 class Face{
   constructor(v, c){
 
-    //postion
+    //direction the face points (like 0, 0, 1 is the front)
     this.v = v;
 
     //colour
@@ -129,27 +160,23 @@ class Face{
     fill(this.c);
     rectMode(CENTER);
 
-    //making middle of each cube origin
-    translate(this.v.x * sideLength/2, this.v.y * sideLength/2, this.v.z * sideLength/2);
+    //move out from the middle of the cube to where this face sits
+    translate(this.v.x * sideLength / 2, this.v.y * sideLength / 2, this.v.z * sideLength / 2);
 
-    //direction
-    if(this.v.x > 0){
+    //turn the square so it faces the right way
+    if (this.v.x > 0){
       rotateY(-HALF_PI);
     }
-
-    else if(this.v.x < 0){
+    else if (this.v.x < 0){
       rotateY(HALF_PI);
     }
-
-    else if(this.v.y > 0){
+    else if (this.v.y > 0){
       rotateX(-HALF_PI);
     }
-
-    else if(this.v.y < 0){
+    else if (this.v.y < 0){
       rotateX(HALF_PI);
     }
-
-    else if(this.v.z < 0){
+    else if (this.v.z < 0){
       rotateY(PI);
     }
 
@@ -158,20 +185,16 @@ class Face{
     pop();
   }
 
-  //rotation around axis
+  //rotate the face direction around the X axis
+  //round() keeps the numbers as clean -1, 0, 1 so faces dont drift
   turnX(angle){
-    //current X
     let x = this.v.x;
-
-    //rotate face around X axis (corners)
     let y = round(this.v.y * cos(angle) - this.v.z * sin(angle));
     let z = round(this.v.y * sin(angle) + this.v.z * cos(angle));
-
-    //update positions of colours
     this.v = createVector(x, y, z);
   }
 
-  //y
+  //around the Y axis
   turnY(angle){
     let y = this.v.y;
     let x = round(this.v.x * cos(angle) - this.v.z * sin(angle));
@@ -179,7 +202,7 @@ class Face{
     this.v = createVector(x, y, z);
   }
 
-  //z
+  //around the Z axis
   turnZ(angle){
     let z = this.v.z;
     let x = round(this.v.x * cos(angle) - this.v.y * sin(angle));
@@ -188,40 +211,60 @@ class Face{
   }
 }
 
+
 function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
 
-  //3D array
-  for(let i = 0; i < dimensions; i++){
-    for(let j = 0; j < dimensions; j++){
-      for(let k = 0; k < dimensions; k++){
-        
-        //centering cubes
+  //3D array - 3 x 3 x 3 cubes
+  for (let i = 0; i < dimensions; i++){
+    for (let j = 0; j < dimensions; j++){
+      for (let k = 0; k < dimensions; k++){
+
+        //centering cubes so the middle one sits at 0, 0, 0
         let x = i * sideLength - sideLength;
         let y = j * sideLength - sideLength;
         let z = k * sideLength - sideLength;
-        
-        boxes.push (new Box(x, y, z, sideLength));
+
+        boxes.push(new Box(x, y, z, sideLength));
       }
     }
   }
 
-  //side navigation
+  //hook up all the buttons in the HTML
   sideNav();
 }
 
 function draw() {
-
   background(255, 255, 204);//color code - #FFFFCC
 
+  //loading screen - camera circles around the cube by itself
   if (state === "loading"){
-    rotateX(frameCount * 0.01);
-    rotateY(frameCount * 0.02);
-    rotateY(frameCount * 0.02);
-    ambientLight(150);
+    orbitCamera();
   }
 
+  turnAnimation();
   addCubes();
+}
+
+//moves the camera in a circle around the cube (the cube stays still)
+function orbitCamera(){
+
+  //how far the camera is from the cube - a bit further back than p5's normal camera
+  let distance = 1.3 * (height / 2) / tan(PI / 6);
+
+  //goes around the cube
+  let spin = frameCount * 0.01;
+
+  //looks down from above, and slowly tilts up and down
+  let tilt = 0.5 + 0.25 * sin(frameCount * 0.007);
+
+  //turning the angles into a camera position
+  let camX = distance * cos(tilt) * sin(spin);
+  let camY = -distance * sin(tilt);
+  let camZ = distance * cos(tilt) * cos(spin);
+
+  //camera position, what it looks at (the middle of the cube), which way is up
+  camera(camX, camY, camZ, 0, 0, 0, 0, 1, 0);
 }
 
 //window resizing
@@ -229,135 +272,153 @@ function windowResized(){
   resizeCanvas(windowWidth, windowHeight);
 }
 
-//keys and rotations(rubic notations)
-function keyPressed(){
+//draws every cube and lets you spin the camera
+function addCubes(){
 
-  //for X axis: 0 - left, 1 - middle, 2 - right
+  //able to move while mouse dragged
+  orbitControl(2, 2, 2);
 
-  //r
-  if (key === keyBinds.get("r")){
-    turnLayerX(2);
-    listOfMoves.push("r");
-  }
+  for (let box of boxes){
 
-  //r'
-  if (key === keyBinds.get("r'")){
-    turnLayerXCounterClockwise(2);
-    listOfMoves.push("R");
-  }
-
-  //l
-  if (key === keyBinds.get("l")){
-    turnLayerXCounterClockwise(0);
-    listOfMoves.push("l");
-  }
-
-  //l'
-  if (key === keyBinds.get("l'")){
-    turnLayerX(0);
-    listOfMoves.push("L");
-  }
-
-  //for Y axis: 0 - top, 1 - middle, 2 - bottom
-  //u
-  if (key === keyBinds.get("u")){
-    turnLayerY(0);
-    listOfMoves.push("u");
-  }
-
-  //u'
-  if (key === keyBinds.get("u'")){
-    turnLayerYCounterClockwise(0);
-    listOfMoves.push("U");
-  }
-
-  //d
-  if (key === keyBinds.get("d")){
-    turnLayerYCounterClockwise(2);
-    listOfMoves.push("d");
-  }
-
-  //d'
-  if (key === keyBinds.get("d'")){
-    turnLayerY(2);
-    listOfMoves.push("D");
-  }
-
-  //for Z axis: 0 - back, 1 - middle, 2 - front
-  //f
-  if (key === keyBinds.get("f")){
-    turnLayerZ(2);
-    listOfMoves.push("f");
-  }
-
-  //f'
-  if (key === keyBinds.get("f'")){
-    turnLayerZCounterClockwise(2);
-    listOfMoves.push("F");
-  }
-
-  //b
-  if (key === keyBinds.get("b")){
-    turnLayerZCounterClockwise(0);
-    listOfMoves.push("b");
-  }
-
-  //b'
-  if (key === keyBinds.get("b'")){
-    turnLayerZ(0);
-    listOfMoves.push("B");
+    //cubes in the turning layer get spun by the current angle
+    if (turning && turning.layer.includes(box)){
+      push();
+      spinAround(turning.axis, turning.angle * turning.spin);
+      box.display();
+      pop();
+    }
+    else {
+      box.display();
+    }
   }
 }
 
-//x face - clock wise
-function turnLayerX(xPosition){
+//rotates the drawing around one axis
+//Y is flipped because p5's rotateY turns the opposite way to our turnY maths
+function spinAround(axis, angle){
+  if (axis === "x"){
+    rotateX(angle);
+  }
+  else if (axis === "y"){
+    rotateY(-angle);
+  }
+  else {
+    rotateZ(angle);
+  }
+}
+
+//runs every frame - turns the current layer a little bit more
+function turnAnimation(){
+
+  //nothing turning, start the next move in the queue
+  if (!turning && moveQueue.length > 0){
+    startTurn(moveQueue.shift());
+  }
+
+  if (!turning){
+    return;
+  }
+
+  turning.angle += speed;
+
+  //quarter turn done, actually move the cubes
+  if (turning.angle >= HALF_PI){
+    finishTurn();
+  }
+}
+
+//gets a move ready to animate
+function startTurn(item){
+  let move = moves.get(item.notation);
+
+  turning = {
+    notation: item.notation,
+    record: item.record,
+    axis: move.axis,
+    spin: move.spin,
+    angle: 0,
+
+    //remember which cubes are turning before they move
+    layer: getLayer(move.axis, move.layer),
+  };
+}
+
+//finishes the turn - moves the cubes for real
+function finishTurn(){
+  doMove(turning.notation);
+
+  if (turning.record){
+    listOfMoves.push(turning.notation);
+  }
+
+  turning = null;
+}
+
+
+//keys and rotations (rubiks notations)
+function keyPressed(){
+
+  //check which move this key is set to
+  for (let [notation, assignedKey] of keyBinds){
+    if (key === assignedKey){
+
+      //add to the queue, it gets saved once its done turning
+      moveQueue.push({ notation: notation, record: true });
+    }
+  }
+}
+
+//does a move like "r" or "f'"
+function doMove(notation){
+  let move = moves.get(notation);
+  move.turn(move.layer);
+}
+
+//does the exact opposite of a move
+function undoMove(notation){
+  doMove(moves.get(notation).undo);
+}
+
+
+//finds the 9 cubes in one layer
+//axis is "x", "y" or "z", position is 0, 1 or 2
+function getLayer(axis, position){
   let layer = [];
 
-  //pushes each singular face onto the list and keeps track of colour
   for (let b of boxes){
-    if (b.x === xPosition * sideLength - sideLength){
+    if (b[axis] === position * sideLength - sideLength){
       layer.push(b);
     }
   }
 
-  //going through boxes on face
-  for (let b of layer){
+  return layer;
+}
 
-    //change to grid positions
+//every turn below works the same way:
+// 1. change the cube position into a grid spot (0, 1 or 2)
+// 2. move it to its new grid spot (rotating 90 degrees)
+// 3. change it back into a real position
+// 4. spin its faces so the colours point the new way
+
+//X layer - clockwise
+function turnLayerX(xPosition){
+  for (let b of getLayer("x", xPosition)){
     let y = (b.y + sideLength) / sideLength;
     let z = (b.z + sideLength) / sideLength;
 
-    //rotate 90 degrees - switch around to turn opposite way
-    let newY = 2 - z;     //let newY = z;
-    let newZ = y;         //let newZ = 2 - y;
+    let newY = 2 - z;
+    let newZ = y;
 
-    //change back to normal positions
     b.y = (newY - 1) * sideLength;
     b.z = (newZ - 1) * sideLength;
 
-    //rotation from before
-    b.turnX(HALF_PI); //oppisite - b.turnX(-HALF_PI);
-    //OG version
-    // for (let box of boxes){
-    //   if (box.x === sideLength){
-    //     box.turnX(HALF_PI);
-    //   }
-    // }
+    b.turnX(HALF_PI);
   }
 }
 
-//x face - counterclockwise
+//X layer - counter clockwise
 function turnLayerXCounterClockwise(xPosition){
-  let layer = [];
-
-  for (let b of boxes){
-    if (b.x === xPosition * sideLength - sideLength){
-      layer.push(b);
-    }
-  }
-
-  for (let b of layer){
-
+  for (let b of getLayer("x", xPosition)){
     let y = (b.y + sideLength) / sideLength;
     let z = (b.z + sideLength) / sideLength;
 
@@ -371,43 +432,25 @@ function turnLayerXCounterClockwise(xPosition){
   }
 }
 
-//Y face - clockwise
+//Y layer - clockwise
 function turnLayerY(yPosition){
-  let layer = [];
-
-  for (let b of boxes){
-    if (b.y === yPosition * sideLength - sideLength){
-      layer.push(b);
-    }
-  }
-
-  for (let b of layer){
-
+  for (let b of getLayer("y", yPosition)){
     let x = (b.x + sideLength) / sideLength;
     let z = (b.z + sideLength) / sideLength;
 
-    let newY = 2 - z;
+    let newX = 2 - z;
     let newZ = x;
 
-    b.x = (newY - 1) * sideLength;
+    b.x = (newX - 1) * sideLength;
     b.z = (newZ - 1) * sideLength;
 
     b.turnY(HALF_PI);
   }
 }
 
-//Y face - counter clockwise
+//Y layer - counter clockwise
 function turnLayerYCounterClockwise(yPosition){
-  let layer = [];
-
-  for (let b of boxes){
-    if (b.y === yPosition * sideLength - sideLength){
-      layer.push(b);
-    }
-  }
-
-  for (let b of layer){
-
+  for (let b of getLayer("y", yPosition)){
     let x = (b.x + sideLength) / sideLength;
     let z = (b.z + sideLength) / sideLength;
 
@@ -421,18 +464,9 @@ function turnLayerYCounterClockwise(yPosition){
   }
 }
 
-//Z face
+//Z layer - clockwise
 function turnLayerZ(zPosition){
-  let layer = [];
-
-  for (let b of boxes){
-    if (b.z === zPosition * sideLength - sideLength){
-      layer.push(b);
-    }
-  }
-
-  for (let b of layer){
-
+  for (let b of getLayer("z", zPosition)){
     let x = (b.x + sideLength) / sideLength;
     let y = (b.y + sideLength) / sideLength;
 
@@ -446,18 +480,9 @@ function turnLayerZ(zPosition){
   }
 }
 
-//Z face - counter clockwise
+//Z layer - counter clockwise
 function turnLayerZCounterClockwise(zPosition){
-  let layer = [];
-
-  for (let b of boxes){
-    if (b.z === zPosition * sideLength - sideLength){
-      layer.push(b);
-    }
-  }
-
-  for (let b of layer){
-
+  for (let b of getLayer("z", zPosition)){
     let x = (b.x + sideLength) / sideLength;
     let y = (b.y + sideLength) / sideLength;
 
@@ -472,121 +497,55 @@ function turnLayerZCounterClockwise(zPosition){
 }
 
 
-function addCubes(){
+//buttons on sidebar
+function sideNav(){
+  playBtn();
 
-  //able to move while mouse dragged
-  orbitControl(2, 2, 2);
+  //the 3 kinds of dropdowns all open and close the same way
+  dropdownToggle("control-btn");
+  dropdownToggle("notation-btn");
+  dropdownToggle("dropdown-btn");
 
-  for(let box of boxes){
-    box.display();
-  }
+  setButton();
+  solve();
+  reset();
 }
 
+//play button - leaves the loading screen
 function playBtn(){
   //connect from HTML to JS
   let play = document.getElementsByClassName("play-btn");
-  
+
   for (let i = 0; i < play.length; i++){
-    
-    //each button
-    play[i].addEventListener("click", 
-      function() {
-
-        //if clicked
-        this.classList.toggle("active");
-
-        //different screen
-        state = "game";
-
-        //take out button
-        if (state === "game"){
-          ambientLight(0);
-          this.style.display = "none";
-        }
-      });
-  }
-}
-
-
-//buttons on sidebar
-function sideNav(){
-  control();
-
-  notation();
-
-  dropdown();
-  
-  setButton();
-
-  solve();
-
-  reset();
-
-  playBtn();
-}
-
-function control(){
-  //connect from HTML to JS
-  let control = document.getElementsByClassName("control-btn");
-  
-  for (let i = 0; i < control.length; i++){
-    
-    //each button
-    control[i].addEventListener("click", 
-      function() {
-
-        //if clicked
-        this.classList.toggle("active");
-
-        let dropdownContent = this.nextElementSibling;
-
-        //what shows
-        if (dropdownContent.style.display === "block") {
-          dropdownContent.style.display = "none";
-        } 
-        else {
-          dropdownContent.style.display = "block";
-        }
-      });
-  }
-}
-
-function notation(){
-  let notation = document.getElementsByClassName("notation-btn");
-
-  for (let i = 0; i < notation.length; i++){
-    
-    notation[i].addEventListener("click", 
-      function() {
-
-        this.classList.toggle("active");
-
-        let dropdownContent = this.nextElementSibling;
-
-        if (dropdownContent.style.display === "block") {
-          dropdownContent.style.display = "none";
-        } 
-        else {
-          dropdownContent.style.display = "block";
-        }
-      });
-  }
-}
-
-function dropdown(){
-  let dropdown = document.getElementsByClassName("dropdown-btn");
-
-  for (let i = 0; i < dropdown.length; i++){
-    
-    dropdown[i].addEventListener("click", function() {
-
+    play[i].addEventListener("click", function() {
       this.classList.toggle("active");
 
+      //different screen
+      state = "game";
+
+      //take out button
+      this.style.display = "none";
+    });
+  }
+}
+
+//opens and closes the box right under a button
+function dropdownToggle(buttonClass){
+  let buttons = document.getElementsByClassName(buttonClass);
+
+  for (let i = 0; i < buttons.length; i++){
+    buttons[i].addEventListener("click", function() {
+
+      //if clicked
+      this.classList.toggle("active");
+
+      //the thing right after the button in the HTML
       let dropdownContent = this.nextElementSibling;
 
-      if (dropdownContent.style.display === "block") {
+      //show it if its hidden, hide it if its showing
+      if (dropdownContent.style.display === "block"){
         dropdownContent.style.display = "none";
-      } 
+      }
       else {
         dropdownContent.style.display = "block";
       }
@@ -594,7 +553,7 @@ function dropdown(){
   }
 }
 
-//when set button clicked
+//when set button clicked - change a key bind
 function setButton(){
 
   //grabs element in set-btn class
@@ -602,215 +561,122 @@ function setButton(){
 
   //goes through each button
   for (let i = 0; i < set.length; i++){
-    
-    //if button clicked
-    set[i].addEventListener("click", 
-      function() {
+    set[i].addEventListener("click", function() {
 
-        //localizes to this function
-        let each = this.parentElement;
-        
-        //get from maps
-        let changeCode = each.getAttribute("code");
+      //the row this button is in
+      let each = this.parentElement;
 
-        //select based on CSS
-        let input = each.querySelector(".input");
+      //which move this row is for (like "r" or "r'")
+      let changeCode = each.getAttribute("code");
 
-        //changing keybinds with maps
-        let updatedKey = keySystem(changeCode, input);
+      //the text box in this row
+      let input = each.querySelector(".input");
 
-        //OG key binds
-        let currentKey = keyBinds.get(changeCode);
+      //try to change the key
+      let updatedKey = keySystem(changeCode, input);
 
-        //changes placeholder if already used
-        if (currentKey){
-          input.placeholder = currentKey;
-        }
-
-        //once changed
-        if (updatedKey){
-
-          //changes place holder
-          input.placeholder = updatedKey;
-        }
-      });
+      //once changed, show the new key in the box
+      if (updatedKey){
+        input.placeholder = updatedKey;
+      }
+    });
   }
 }
 
-//if key is changeable
+//checks the new key is allowed, then saves it
 function keySystem(changeCode, input){
 
-  //making sure you dont just push empty value into keybinds(no white space)
+  //making sure you dont just push empty value into keybinds (no white space)
   let value = input.value.trim();
 
+  //reset input so you can change again
+  input.value = "";
 
   //only 1 singular letter
-  if (value.length === 1){
-
-    //goes through maps so dont have 1 key doing 2 things
-    for (let [code, assignedKey] of keyBinds){
-      if (code !== changeCode && assignedKey === value){
-
-        //tells user cant use key
-        alert("Already been taken.");
-
-        //reset input
-        input.value = "";
-        return null;
-      }
-    }
-
-    //update
-    keyBinds.set(changeCode, value);
-
-    //reset input so you can change again
-    input.value = "";
-
-    //different key
-    return value;
-  }
-  else{
+  if (value.length !== 1){
 
     //telling you if key didnt work
     alert("You must have done something wrong, tsk tsk");
-
-    //take you input that dont work
-    input.value = "";
-
-    //didn't work
     return null;
-  } 
+  }
+
+  //goes through maps so dont have 1 key doing 2 things
+  for (let [code, assignedKey] of keyBinds){
+    if (code !== changeCode && assignedKey === value){
+
+      //tells user cant use key
+      alert("Already been taken.");
+      return null;
+    }
+  }
+
+  //update
+  keyBinds.set(changeCode, value);
+  return value;
 }
 
-//self solve
+//self solve - undoes every move one at a time so you can watch
 function solve(){
-  let solve = document.getElementsByClassName("solve-btn");
+  let solveButtons = document.getElementsByClassName("solve-btn");
 
-  for (let i = 0; i < solve.length; i++){
-    solve[i].addEventListener("click", 
-      function solve() {
+  for (let i = 0; i < solveButtons.length; i++){
+    solveButtons[i].addEventListener("click", function() {
+      this.classList.toggle("active");
 
-        this.classList.toggle("active");
-
-        //reverse list 
-        let newList = listOfMoves.slice().reverse();
-
-        //goes through list and undoes them
-        for (let j = 0;j < newList.length; j++){
-
-          //delay each move so it can be visable
-          setTimeout(function(){
-            let moves = newList[j];
-
-            //does exact opposite of recorded move
-            if (moves === "r"){
-              turnLayerXCounterClockwise(2);
-            }
-            if (moves === "R"){
-              turnLayerX(2);
-            }
-            if (moves === "l"){
-              turnLayerX(0);
-            }
-            if (moves === "L"){
-              turnLayerXCounterClockwise(0);
-            }
-            if (moves === "u"){
-              turnLayerYCounterClockwise(0);
-            }
-            if (moves === "U"){
-              turnLayerY(0);
-            }
-            if (moves === "d"){
-              turnLayerY(2);
-            }
-            if (moves === "D"){
-              turnLayerYCounterClockwise(2);
-            }
-            if (moves === "f"){
-              turnLayerZCounterClockwise(0);
-            }
-            if (moves === "F"){
-              turnLayerZ(0);
-            }
-            if (moves === "b"){
-              turnLayerZ(2);
-            }
-            if (moves === "B"){
-              turnLayerZCounterClockwise(2);
-            }
-
-            //so it doesnt repeat
-            if (j === newList.length - 1) {
-              listOfMoves = [];
-            }    
-
-            //delays moves .5 sec
-          }, j * 500);    
+      //every move so far - done ones, the one turning now, and ones still waiting
+      let allMoves = listOfMoves.slice();
+      if (turning && turning.record){
+        allMoves.push(turning.notation);
+        turning.record = false;
+      }
+      for (let item of moveQueue){
+        if (item.record){
+          allMoves.push(item.notation);
+          item.record = false;
         }
-      });
+      }
+
+      //so it doesnt repeat
+      listOfMoves = [];
+
+      //queue the opposite of each move, last move first, so you can watch it turn back
+      for (let notation of allMoves.reverse()){
+        moveQueue.push({ notation: moves.get(notation).undo, record: false });
+      }
+    });
   }
 }
 
-//exact same as solve but doesnt show the moves
+//exact same as solve but does it all at once
 function reset(){
-  let reset = document.getElementsByClassName("reset-btn");
+  let resetButtons = document.getElementsByClassName("reset-btn");
 
-  for (let i = 0; i < reset.length; i++){
-    
-    reset[i].addEventListener("click", 
-      function() {
+  for (let i = 0; i < resetButtons.length; i++){
+    resetButtons[i].addEventListener("click", function() {
+      this.classList.toggle("active");
 
-        this.classList.toggle("active");
-
-        //reverse list 
-        let newList = listOfMoves.slice().reverse();
-
-        //goes through list and undoes them
-        for (let j = 0;j < newList.length; j++){
-          let moves = newList[j];
-          if (moves === "r"){
-            turnLayerXCounterClockwise(2);
-          }
-          if (moves === "R"){
-            turnLayerX(2);
-          }
-          if (moves === "l"){
-            turnLayerX(0);
-          }
-          if (moves === "L"){
-            turnLayerXCounterClockwise(0);
-          }
-          if (moves === "u"){
-            turnLayerYCounterClockwise(0);
-          }
-          if (moves === "U"){
-            turnLayerY(0);
-          }
-          if (moves === "d"){
-            turnLayerY(2);
-          }
-          if (moves === "D"){
-            turnLayerYCounterClockwise(2);
-          }
-          if (moves === "f"){
-            turnLayerZCounterClockwise(0);
-          }
-          if (moves === "F"){
-            turnLayerZ(0);
-          }
-          if (moves === "b"){
-            turnLayerZ(2);
-          }
-          if (moves === "B"){
-            turnLayerZCounterClockwise(2);
-          }
-
-          //so it doesnt repeat
-          if (j === newList.length - 1) {
-            listOfMoves = [];
-          }        
-        }
+      //finish the turn thats halfway, and forget moves that havent started
+      if (turning){
+        finishTurn();
+      }
+      //Solve moves that havent happened yet (they were already taken off listOfMoves)
+      let notDone = moveQueue.filter(function(item){
+        return !item.record;
       });
+      moveQueue = [];
+
+      //Solve was partway through - do the rest of its moves right away
+      for (let item of notDone){
+        doMove(item.notation);
+      }
+
+      //last move first
+      for (let notation of listOfMoves.slice().reverse()){
+        undoMove(notation);
+      }
+
+      //so it doesnt repeat
+      listOfMoves = [];
+    });
   }
 }
